@@ -1,0 +1,27 @@
+{
+  "video": {
+    "resolution": [1920, 1080],
+    "fullscreen": false,
+    "vsync": true,
+    "texture_quality": "high",
+    "shadow_quality": "medium",
+    "effect_quality": "high",
+    "draw_distance": 250.0
+  },
+  "audio": {
+    "master": 0.9,
+    "music": 0.7,
+    "sfx": 0.9,
+    "ambient": 0.7,
+    "ui": 0.8
+  },
+  "controls": {
+    "mouse_sensitivity": 1.6,
+    "mouse_inverted": false
+  },
+  "gameplay": {
+    "language": "ru",
+    "show_hud": true,
+    "default_bot_difficulty": "normal"
+  }
+}

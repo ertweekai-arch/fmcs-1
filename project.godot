@@ -1,0 +1,37 @@
+; Engine configuration file.
+; CLASSIC STRIKE - Godot 4.3 project.
+
+config_version=5
+
+[application]
+
+config/name="CLASSIC STRIKE"
+config/description="Competitive team-based 3D game inspired by classic arena shooters of the early 2000s."
+run/main_scene="res://scenes/menus/main_menu.tscn"
+config/features=PackedStringArray("4.3", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+Settings="*res://scripts/systems/settings_manager.gd"
+Profile="*res://scripts/systems/profile_manager.gd"
+GameAudio="*res://scripts/systems/audio_system.gd"
+Game="*res://scripts/core/game.gd"
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[physics]
+
+3d/default_gravity=14.0
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.04, 0.05, 0.07, 1)

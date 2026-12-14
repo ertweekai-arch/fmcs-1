@@ -1,0 +1,28 @@
+{
+  "maps": [
+    {
+      "id": "desert_town",
+      "name_en": "DESERT TOWN",
+      "name_ru": "ПУСТЫННЫЙ ГОРОД",
+      "desc_en": "An old desert town with narrow streets, brick houses, plazas and rooftops.",
+      "desc_ru": "Старый пустынный город: узкие улицы, кирпичные дома, площади и крыши.",
+      "scene": "res://scenes/maps/map_desert.tscn"
+    },
+    {
+      "id": "industrial",
+      "name_en": "INDUSTRIAL",
+      "name_ru": "ИНДУСТРИАЛЬНЫЙ",
+      "desc_en": "Industrial complex: hangars, warehouses, containers and technical corridors.",
+      "desc_ru": "Промышленный комплекс: ангары, склады, контейнеры и технические коридоры.",
+      "scene": "res://scenes/maps/map_industrial.tscn"
+    },
+    {
+      "id": "old_district",
+      "name_en": "OLD DISTRICT",
+      "name_ru": "СТАРЫЙ РАЙОН",
+      "desc_en": "Old city district: multi-storey houses, courtyards, underpass and shops.",
+      "desc_ru": "Старая застройка: многоэтажные дома, дворы, подземный переход и магазины.",
+      "scene": "res://scenes/maps/map_olddistrict.tscn"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "achievements": [
+    {"id": "first_match", "title_en": "Deployment", "title_ru": "Развёртывание", "desc_en": "Finish your first match.", "desc_ru": "Завершите первый матч."},
+    {"id": "first_win", "title_en": "First Blood", "title_ru": "Первая победа", "desc_en": "Win your first match.", "desc_ru": "Выиграйте первый матч."},
+    {"id": "tags_50", "title_en": "Marksman", "title_ru": "Стрелок", "desc_en": "Tag 50 opponents in total.", "desc_ru": "Всего 50 выбиваний соперников."},
+    {"id": "tags_10_match", "title_en": "On Fire", "title_ru": "На кураже", "desc_en": "Tag 10 opponents in a single match.", "desc_ru": "10 выбиваний за один матч."},
+    {"id": "captures_10", "title_en": "Zone Master", "title_ru": "Мастер зон", "desc_en": "Capture 10 control points in total.", "desc_ru": "Всего 10 захватов контрольных точек."},
+    {"id": "deliveries_5", "title_en": "Data Courier", "title_ru": "Курьер данных", "desc_en": "Deliver the data object 5 times in total.", "desc_ru": "5 доставок объекта данных."},
+    {"id": "all_maps", "title_en": "Traveler", "title_ru": "Путешественник", "desc_en": "Play a match on every map.", "desc_ru": "Сыграйте матч на каждой карте."},
+    {"id": "all_modes", "title_en": "Tactician", "title_ru": "Тактик", "desc_en": "Play every game mode.", "desc_ru": "Сыграйте в каждом режиме."},
+    {"id": "veteran_10", "title_en": "Veteran", "title_ru": "Ветеран", "desc_en": "Finish 10 matches.", "desc_ru": "Завершите 10 матчей."},
+    {"id": "score_1000", "title_en": "High Score", "title_ru": "Высокий счёт", "desc_en": "Earn 1000 personal points in total.", "desc_ru": "Заработайте 1000 личных очков."}
+  ]
+}

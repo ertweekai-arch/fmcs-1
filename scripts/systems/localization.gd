@@ -26,6 +26,7 @@ const DICT := {
 	"shadow_quality": {"en": "Shadow quality", "ru": "Качество теней"},
 	"effect_quality": {"en": "Effect quality", "ru": "Качество эффектов"},
 	"draw_distance": {"en": "Draw distance", "ru": "Дальность прорисовки"},
+	"render_scale": {"en": "Render scale (3D resolution)", "ru": "Масштаб рендера (3D)"},
 	"master_volume": {"en": "Master volume", "ru": "Общая громкость"},
 	"music_volume": {"en": "Music", "ru": "Музыка"},
 	"sfx_volume": {"en": "Effects", "ru": "Эффекты"},

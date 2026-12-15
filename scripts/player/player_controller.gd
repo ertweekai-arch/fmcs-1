@@ -213,6 +213,7 @@ func _physics_process(delta: float) -> void:
 	_net_send(delta)
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_update_footsteps(delta, hspeed)
+	check_fall_recovery()
 
 
 func _update_move(delta: float) -> void:

@@ -70,6 +70,7 @@ func _build_video_tab() -> ScrollContainer:
 	_option_row(box, L10n.t("shadow_quality"), "video", "shadow_quality")
 	_option_row(box, L10n.t("effect_quality"), "video", "effect_quality")
 	_slider_row(box, L10n.t("draw_distance"), "video", "draw_distance", 100.0, 500.0, 10.0, "%.0f m")
+	_slider_row(box, L10n.t("render_scale"), "video", "render_scale", 50.0, 100.0, 5.0, "%d%%")
 	var note := UITheme.make_label("* texture/shadow/effect quality apply to the next match", 14, UITheme.DIM)
 	box.add_child(note)
 	return scroll

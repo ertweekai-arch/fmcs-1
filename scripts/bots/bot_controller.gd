@@ -91,6 +91,7 @@ func _physics_process(delta: float) -> void:
 		_target = null
 		_aim_pitch = lerpf(_aim_pitch, 0.0, 6.0 * delta)
 		_travel(delta)
+	check_fall_recovery()
 	if model != null:
 		model.set_aim_pitch(_aim_pitch)
 

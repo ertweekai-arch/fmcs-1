@@ -50,6 +50,7 @@ var _spawn_cursor := {0: 0, 1: 0}
 var _net_host := false
 var _net_client := false
 var _ac: AntiCheat = null
+var _last_recover := {}
 var _ghosts := {}
 var _client_respawn_left := 0.0
 var _transform_accum := 0.0
@@ -59,6 +60,7 @@ var _now := 0.0
 
 
 func _ready() -> void:
+	add_to_group("match_manager")
 	var session: Dictionary = Game.session
 	mode_id = str(session.get("mode_id", "control_point"))
 	map_id = str(session.get("map_id", "desert_town"))
@@ -102,6 +104,7 @@ func _setup_net() -> void:
 		Net.client_fire.connect(_on_client_fire)
 		Net.client_reload.connect(_on_client_reload)
 		Net.client_switch.connect(_on_client_switch)
+		Net.client_recover.connect(_on_client_recover)
 	else:
 		Net.state_received.connect(_on_net_state)
 		Net.match_begun.connect(func():
@@ -225,6 +228,34 @@ func _on_net_end(result: Dictionary) -> void:
 
 
 # ------------------------------------------------- host: client validators
+
+## Out-of-world recovery: returns an agent (offline/host side) to a team
+## spawn without counting a death.
+func recover_agent(agent: AgentBase) -> void:
+	var sp := _take_spawn(agent.get_team_id())
+	agent.global_position = (sp["pos"] as Vector3) + Vector3(0, 0.2, 0)
+	agent.rotation.y = float(sp["yaw"])
+	agent.velocity = Vector3.ZERO
+
+
+## Client fell out of the world: teleport its agent to a team spawn and
+## re-baseline the anti-cheat movement tracker so the jump is not a violation.
+## Rate-limited: teleport-to-own-spawn is useless as an escape, but keep it
+## from being spammed.
+func _on_client_recover(peer_id: int) -> void:
+	var ghost: NetGhost = _ghosts.get(peer_id)
+	if ghost == null or not ghost.alive:
+		return
+	if _now - float(_last_recover.get(peer_id, -100.0)) < 5.0:
+		return
+	_last_recover[peer_id] = _now
+	var sp := _take_spawn(ghost.get_team_id())
+	var rec: AntiCheat.Record = _ac.record(peer_id)
+	rec.has_pos = false
+	ghost.play_revive(sp["pos"], float(sp["yaw"]))
+	Net.net_respawn_you.rpc_id(peer_id, sp["pos"], float(sp["yaw"]))
+	Net.net_ghost_respawn.rpc(peer_id, sp["pos"], float(sp["yaw"]))
+
 
 func _on_client_transform(peer_id: int, pos: Vector3, yaw: float, weapon_index: int) -> void:
 	var ghost: NetGhost = _ghosts.get(peer_id)

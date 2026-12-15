@@ -5,8 +5,9 @@
     "vsync": true,
     "texture_quality": "high",
     "shadow_quality": "medium",
-    "effect_quality": "high",
-    "draw_distance": 250.0
+    "effect_quality": "medium",
+    "draw_distance": 250.0,
+    "render_scale": 100
   },
   "audio": {
     "master": 0.9,

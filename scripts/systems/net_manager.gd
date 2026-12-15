@@ -19,6 +19,7 @@ signal client_transform(peer_id: int, pos: Vector3, yaw: float, weapon_index: in
 signal client_fire(peer_id: int, weapon_index: int, from: Vector3, dir: Vector3)
 signal client_reload(peer_id: int)
 signal client_switch(peer_id: int, index: int)
+signal client_recover(peer_id: int)
 signal ghost_state(id: int, pos: Vector3, yaw: float, weapon_index: int, moving: bool, carrying: bool)
 signal ghost_fire(id: int, from: Vector3, to: Vector3)
 signal ghost_kill(id: int, killer: String, respawn_delay: float)
@@ -193,6 +194,14 @@ func srv_reload() -> void:
 func srv_set_weapon(index: int) -> void:
 	if is_host():
 		client_switch.emit(multiplayer.get_remote_sender_id(), index)
+
+
+## Client reports it fell out of the world; the host validates and teleports
+## the agent to a team spawn (teleport-to-own-spawn cannot gain advantage).
+@rpc("any_peer", "call_remote", "reliable")
+func srv_recover() -> void:
+	if is_host():
+		client_recover.emit(multiplayer.get_remote_sender_id())
 
 
 # ------------------------------------------------------- host -> client RPCs

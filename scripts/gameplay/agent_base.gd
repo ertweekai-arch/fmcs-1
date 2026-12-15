@@ -12,6 +12,9 @@ signal shot_fired(from: Vector3, to: Vector3)
 const TAG_RANGE := 45.0
 const TAG_COOLDOWN := 0.5
 const GROUP_DATA_OBJECT := "data_object"
+## Below this height an agent is considered out of the world (map hole)
+## and is returned to a team spawn instead of falling forever.
+const FALL_LIMIT_Y := -10.0
 
 var team_id := 0
 var agent_name := "Agent"
@@ -83,6 +86,23 @@ func eliminate(attacker) -> void:
 		model.play_death()
 	GameAudio.play_sfx("land", self)
 	died.emit(self, attacker)
+
+
+## Out-of-world guard: called from subclass physics ticks. On a client the
+## host is asked for a validated teleport (srv_recover); otherwise the
+## match manager (or a local fallback) returns the agent to a spawn.
+func check_fall_recovery() -> void:
+	if not alive or frozen or global_position.y >= FALL_LIMIT_Y:
+		return
+	velocity = Vector3.ZERO
+	if Net.active() and not Net.is_host():
+		Net.srv_recover.rpc()
+		return
+	var mm := get_tree().get_first_node_in_group("match_manager")
+	if mm != null and mm.has_method("recover_agent"):
+		mm.recover_agent(self)
+	else:
+		global_position.y = 1.5
 
 
 func revive_at(pos: Vector3, yaw: float) -> void:

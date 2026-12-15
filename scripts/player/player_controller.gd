@@ -40,12 +40,24 @@ var _aiming := false
 var _ads_k := 0.0
 var _gun_holder: Node3D
 var _sway := Vector2.ZERO
+var _net_send_accum := 0.0
+var _reload_pending := false
 
 
 func _ready() -> void:
 	super._ready()
 	add_to_group("players")
 	agent_name = L10n.t("you")
+	if Net.active() and not Net.is_host():
+		agent_name = str(Net.players.get(multiplayer.get_unique_id(), {}).get("name", agent_name))
+		Net.fire_result_received.connect(func(hit: bool):
+			if hit:
+				hitmarker.emit())
+		Net.ammo_received.connect(_on_net_ammo)
+		Net.respawn_you.connect(func(pos: Vector3, yaw: float): revive_at(pos, yaw))
+		Net.ghost_kill.connect(func(id: int, _killer: String, _delay: float):
+			if id == multiplayer.get_unique_id() and alive:
+				eliminate(null))
 	_build_body()
 	_build_camera()
 	set_weapon(weapon_index)
@@ -107,6 +119,62 @@ func set_weapon(index: int) -> void:
 	if _build_viewmodel_ready():
 		_build_viewmodel()
 	weapon_changed.emit(str(weapon.get("name", "")), get_fire_mode())
+	if Net.active() and not Net.is_host():
+		Net.srv_set_weapon.rpc(index)
+
+
+# ---------------------------------------------------------------- network
+
+func _net_send(delta: float) -> void:
+	if not Net.active() or Net.is_host() or not alive or frozen:
+		return
+	_net_send_accum += delta
+	if _net_send_accum >= 0.066:
+		_net_send_accum = 0.0
+		Net.srv_transform.rpc(global_position, rotation.y, weapon_index)
+
+
+func _request_reload() -> void:
+	if Net.active() and not Net.is_host():
+		if _reload_pending or is_reloading():
+			return
+		_reload_pending = true
+		Net.srv_reload.rpc()
+		return
+	start_reload()
+
+
+func _on_net_ammo(mag: int, reserve: int) -> void:
+	if not _has_ammo():
+		return
+	_reload_pending = false
+	var state := _ammo_state()
+	state["mag"] = mag
+	state["reserve"] = reserve
+	ammo_changed.emit(mag, reserve)
+
+
+func _net_try_fire() -> void:
+	if not alive or frozen or is_reloading() or _reload_pending:
+		return
+	if _has_ammo() and mag_count() <= 0:
+		GameAudio.play_sfx("dry")
+		_reload_pending = true
+		Net.srv_reload.rpc()
+		return
+	if not can_fire():
+		return
+	var from := camera.global_position
+	var dir := -camera.global_transform.basis.z
+	_update_flash(from + dir * 0.6, dir)
+	_spawn_tracer(from + dir * 0.6, from + dir * float(weapon.get("range", 30.0)))
+	consume_round()
+	_tag_cd = maxf(float(weapon.get("cooldown", 0.5)), 0.05)
+	_recoil = clampf(_recoil + float(weapon.get("recoil", 1.0)) * 0.5, 0.0, 2.0)
+	_recoil_pitch += deg_to_rad(float(weapon.get("recoil_v", 0.5))) * randf_range(0.85, 1.15)
+	_recoil_yaw += deg_to_rad(float(weapon.get("recoil_h", 0.2))) * randf_range(-1.0, 1.0)
+	_bloom = minf(_bloom + float(weapon.get("bloom", 0.004)), 0.05)
+	Net.srv_fire.rpc(weapon_index, from, dir)
 
 
 func _build_viewmodel_ready() -> bool:
@@ -132,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	_update_auto_fire()
 	_update_interact(delta)
 	_update_viewmodel(delta)
+	_net_send(delta)
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_update_footsteps(delta, hspeed)
 
@@ -197,7 +266,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("weapon_prev") and alive:
 		cycle_weapon(-1)
 	elif event.is_action_pressed("reload") and alive and not frozen:
-		start_reload()
+		_request_reload()
 	else:
 		for slot in WeaponDefs.count():
 			if event.is_action_pressed("weapon_%d" % (slot + 1)):
@@ -243,6 +312,9 @@ func current_spread() -> float:
 
 
 func _try_fire() -> void:
+	if Net.active() and not Net.is_host():
+		_net_try_fire()
+		return
 	if not alive or frozen or is_reloading():
 		return
 	if _has_ammo() and mag_count() <= 0:

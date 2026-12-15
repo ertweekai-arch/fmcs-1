@@ -128,6 +128,22 @@ const DICT := {
 	"reloading": {"en": "RELOADING", "ru": "ПЕРЕЗАРЯДКА"},
 	"reload_hint": {"en": "Press R to reload", "ru": "Нажмите R — перезарядка"},
 	"no_ammo": {"en": "NO AMMO", "ru": "НЕТ ПАТРОНОВ"},
+	"lan": {"en": "LAN MULTIPLAYER", "ru": "СЕТЬ (LAN)"},
+	"lan_host": {"en": "HOST GAME", "ru": "СОЗДАТЬ ИГРУ"},
+	"lan_join": {"en": "JOIN", "ru": "ПОДКЛЮЧИТЬСЯ"},
+	"lan_hosting": {"en": "Hosting on port", "ru": "Игра создана, порт"},
+	"lan_waiting": {"en": "Connected. Waiting for the host to start...", "ru": "Подключено. Ожидание старта от хоста..."},
+	"lan_failed": {"en": "Connection failed", "ru": "Не удалось подключиться"},
+	"net_joined": {"en": "joined the game", "ru": "вошёл в игру"},
+	"net_left": {"en": "left the game", "ru": "покинул игру"},
+	"net_host_closed": {"en": "Host disconnected", "ru": "Хост отключился"},
+	"ac_warning": {"en": "anti-cheat warning", "ru": "предупреждение анти-чита"},
+	"ac_speed": {"en": "kicked: movement speed", "ru": "кик: скорость передвижения"},
+	"ac_fire_rate": {"en": "kicked: fire rate", "ru": "кик: темп стрельбы"},
+	"ac_ammo": {"en": "kicked: ammo mismatch", "ru": "кик: несоответствие патронов"},
+	"ac_spam": {"en": "kicked: request spam", "ru": "кик: флуд запросами"},
+	"ac_switch": {"en": "kicked: invalid weapon", "ru": "кик: недопустимое оружие"},
+	"ac_other": {"en": "kicked", "ru": "кик"},
 }
 
 static func t(key: String) -> String:

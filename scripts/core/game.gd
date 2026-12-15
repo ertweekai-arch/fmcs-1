@@ -36,6 +36,18 @@ func start_match(mode_id: String, map_id: String, bot_count: int, difficulty: St
 	change_scene(MATCH_SCENE)
 
 
+## Applies a match config received from the LAN host and joins the match.
+func start_match_from_net(config: Dictionary) -> void:
+	session["mode_id"] = str(config.get("mode_id", "control_point"))
+	session["map_id"] = str(config.get("map_id", "desert_town"))
+	session["bot_count"] = 0
+	session["difficulty"] = str(config.get("difficulty", "normal"))
+	session["duration_min"] = clampi(int(config.get("duration_min", 10)), 1, 60)
+	session["team_choice"] = "random"
+	session["practice"] = false
+	change_scene(MATCH_SCENE)
+
+
 func change_scene(path: String) -> void:
 	if not ResourceLoader.exists(path):
 		push_error("Game: scene not found: %s" % path)

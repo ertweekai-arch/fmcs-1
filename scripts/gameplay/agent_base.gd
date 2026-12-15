@@ -7,6 +7,7 @@ signal died(agent: AgentBase, attacker)
 signal ammo_changed(mag: int, reserve: int)
 signal reload_started(duration: float)
 signal reload_finished
+signal shot_fired(from: Vector3, to: Vector3)
 
 const TAG_RANGE := 45.0
 const TAG_COOLDOWN := 0.5
@@ -132,6 +133,16 @@ func mag_count() -> int:
 	return int(_ammo_state()["mag"])
 
 
+## Client-side prediction: consumes a round locally; the host's
+## authoritative net_ammo update corrects any divergence.
+func consume_round() -> void:
+	if not _has_ammo():
+		return
+	var state := _ammo_state()
+	state["mag"] = maxi(int(state["mag"]) - 1, 0)
+	ammo_changed.emit(int(state["mag"]), int(state["reserve"]))
+
+
 func reserve_count() -> int:
 	if not _has_ammo():
 		return -1
@@ -217,6 +228,7 @@ func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
 	var query := PhysicsRayQueryParameters3D.create(from_pos, from_pos + aim_dir * reach, 1 | 2, [get_rid()])
 	var hit := space.intersect_ray(query)
 	var end_pos := from_pos + aim_dir * reach
+	shot_fired.emit(from_pos + aim_dir * 0.6, end_pos)
 	if hit:
 		end_pos = hit["position"]
 	_spawn_tracer(from_pos + aim_dir * 0.6 + Vector3(0, -0.06, 0), end_pos)

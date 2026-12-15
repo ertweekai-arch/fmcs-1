@@ -56,4 +56,5 @@ func leave_match() -> void:
 	get_tree().paused = false
 	GameAudio.stop_ambient()
 	GameAudio.play_music("music_menu")
+	Net.leave()
 	Game.change_scene(Game.MAIN_MENU_SCENE)

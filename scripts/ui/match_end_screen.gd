@@ -112,4 +112,5 @@ func _on_menu() -> void:
 	get_tree().paused = false
 	GameAudio.stop_music()
 	GameAudio.play_music("music_menu")
+	Net.leave()
 	Game.change_scene(Game.MAIN_MENU_SCENE)

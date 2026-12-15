@@ -16,6 +16,7 @@ config/icon="res://icon.svg"
 Settings="*res://scripts/systems/settings_manager.gd"
 Profile="*res://scripts/systems/profile_manager.gd"
 GameAudio="*res://scripts/systems/audio_system.gd"
+Net="*res://scripts/systems/net_manager.gd"
 Game="*res://scripts/core/game.gd"
 
 [display]

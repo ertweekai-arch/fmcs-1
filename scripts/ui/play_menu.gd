@@ -153,6 +153,8 @@ func _ready() -> void:
 	back.pressed.connect(func(): close_requested.emit())
 	buttons.add_child(back)
 
+	_build_lan_row(box)
+
 	_refresh_toggles(_mode_buttons, mode_id)
 	_refresh_toggles(_map_buttons, map_id)
 	_refresh_toggles(_diff_buttons, difficulty)
@@ -166,6 +168,8 @@ func _ready() -> void:
 
 var _mode_desc: Label
 var _map_desc: Label
+var _lan_ip: LineEdit
+var _lan_status: Label
 
 
 func _desc_key_for_mode(id: String) -> String:
@@ -195,3 +199,57 @@ func _on_start() -> void:
 	Game.start_match(
 		mode_id, map_id, int(_bots_slider.value), difficulty,
 		int(Game.DURATIONS[_duration_option.selected]), team_choice, false)
+
+
+# --------------------------------------------------------------------- LAN
+
+func _build_lan_row(box: VBoxContainer) -> void:
+	box.add_child(_section_label(L10n.t("lan")))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	box.add_child(row)
+
+	var host_btn := UITheme.make_button(L10n.t("lan_host"), 19)
+	host_btn.custom_minimum_size = Vector2(240, 44)
+	host_btn.pressed.connect(_on_lan_host)
+	row.add_child(host_btn)
+
+	_lan_ip = LineEdit.new()
+	_lan_ip.text = "127.0.0.1"
+	_lan_ip.placeholder_text = "192.168.1.10"
+	_lan_ip.custom_minimum_size = Vector2(220, 44)
+	row.add_child(_lan_ip)
+
+	var join_btn := UITheme.make_button(L10n.t("lan_join"), 19)
+	join_btn.custom_minimum_size = Vector2(240, 44)
+	join_btn.pressed.connect(_on_lan_join)
+	row.add_child(join_btn)
+
+	_lan_status = UITheme.make_label("", 16, UITheme.DIM)
+	box.add_child(_lan_status)
+	Net.match_config_received.connect(_on_net_config)
+	Net.join_failed.connect(func(): _lan_status.text = L10n.t("lan_failed"))
+
+
+func _on_lan_host() -> void:
+	if not Net.host_game():
+		_lan_status.text = L10n.t("lan_failed")
+		return
+	_lan_status.text = "%s :%d" % [L10n.t("lan_hosting"), Net.DEFAULT_PORT]
+	Game.start_match(
+		mode_id, map_id, int(_bots_slider.value), difficulty,
+		int(Game.DURATIONS[_duration_option.selected]), team_choice, false)
+
+
+func _on_lan_join() -> void:
+	var ip := _lan_ip.text.strip_edges()
+	if ip.is_empty():
+		ip = "127.0.0.1"
+	if not Net.join_game(ip, Net.DEFAULT_PORT):
+		_lan_status.text = L10n.t("lan_failed")
+		return
+	_lan_status.text = L10n.t("lan_waiting")
+
+
+func _on_net_config(config: Dictionary) -> void:
+	Game.start_match_from_net(config)

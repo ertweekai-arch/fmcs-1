@@ -12,7 +12,12 @@ var _health_bar: ProgressBar
 var _health_label: Label
 var _team_status: Label
 var _task_label: Label
+var _weapon_label: Label
 var _interact_label: Label
+var _ammo_mag_label: Label
+var _ammo_reserve_label: Label
+var _ammo_hint_label: Label
+var _reload_bar: ProgressBar
 var _capture_panel: VBoxContainer
 var _capture_title: Label
 var _capture_bar: ProgressBar
@@ -48,6 +53,14 @@ func _connect() -> void:
 		player.health_changed.connect(func(hp: int): _health_bar.value = hp)
 		player.hitmarker.connect(func(): _hit_time = 0.22)
 		player.interact_hint_changed.connect(func(t: String): _interact_label.text = t)
+		if "weapon_changed" in player:
+			player.weapon_changed.connect(_on_weapon_changed)
+			_weapon_label.text = "%s  |  %s" % [player.weapon.get("name", ""), player.get_fire_mode()]
+		if "ammo_changed" in player:
+			player.ammo_changed.connect(_on_ammo_changed)
+			player.reload_started.connect(_on_reload_started)
+			player.reload_finished.connect(_on_reload_finished)
+			_on_ammo_changed(player.mag_count(), player.reserve_count())
 
 
 # -------------------------------------------------------------------- build
@@ -115,6 +128,36 @@ func _build_bottom() -> void:
 	lv.add_child(_health_bar)
 	_team_status = UITheme.make_label("", 16, UITheme.DIM)
 	lv.add_child(_team_status)
+	_weapon_label = UITheme.make_label("", 18, UITheme.ACCENT)
+	lv.add_child(_weapon_label)
+
+	var ammo := PanelContainer.new()
+	ammo.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	ammo.anchor_left = 1.0
+	ammo.anchor_right = 1.0
+	ammo.offset_left = -240
+	ammo.offset_right = -16
+	ammo.offset_top = -110
+	ammo.offset_bottom = -16
+	ammo.add_theme_stylebox_override("panel", UITheme.panel_style())
+	ammo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(ammo)
+	var av := VBoxContainer.new()
+	av.alignment = BoxContainer.ALIGNMENT_END
+	ammo.add_child(av)
+	_ammo_mag_label = UITheme.make_label("", 34, UITheme.TEXT)
+	_ammo_mag_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	av.add_child(_ammo_mag_label)
+	_ammo_reserve_label = UITheme.make_label("", 16, UITheme.DIM)
+	_ammo_reserve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	av.add_child(_ammo_reserve_label)
+	_reload_bar = UITheme.make_progress(Color(0.95, 0.75, 0.3))
+	_reload_bar.custom_minimum_size = Vector2(200, 8)
+	_reload_bar.visible = false
+	av.add_child(_reload_bar)
+	_ammo_hint_label = UITheme.make_label("", 15, Color(0.95, 0.55, 0.3))
+	_ammo_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	av.add_child(_ammo_hint_label)
 
 	var center := VBoxContainer.new()
 	center.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -234,6 +277,9 @@ func _draw_crosshair() -> void:
 	var c := _crosshair
 	var col := Color(0.9, 0.9, 0.9, 0.85)
 	var gap := 6.0
+	var player := mm.player_agent if mm != null else null
+	if player != null and "current_spread" in player:
+		gap = clampf(6.0 + player.current_spread() * 550.0, 6.0, 44.0)
 	var len_ := 10.0
 	var th := 2.0
 	for dir: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
@@ -252,6 +298,45 @@ func _draw_hitmarker() -> void:
 
 
 # -------------------------------------------------------------------- events
+
+func _on_weapon_changed(weapon_name: String, fire_mode: String) -> void:
+	if _weapon_label == null:
+		return
+	_weapon_label.text = "%s  |  %s" % [weapon_name, fire_mode]
+
+
+func _on_ammo_changed(mag: int, reserve: int) -> void:
+	if _ammo_mag_label == null:
+		return
+	if mag < 0:
+		_ammo_mag_label.text = "—"
+		_ammo_reserve_label.text = ""
+		_ammo_hint_label.text = ""
+		_reload_bar.visible = false
+		return
+	_ammo_mag_label.text = str(mag)
+	_ammo_reserve_label.text = "/ %d" % reserve
+	if mag <= 0:
+		_ammo_mag_label.add_theme_color_override("font_color",
+				Color(0.95, 0.4, 0.3) if reserve <= 0 else Color(0.95, 0.75, 0.3))
+	else:
+		_ammo_mag_label.add_theme_color_override("font_color", UITheme.TEXT)
+
+
+func _on_reload_started(_duration: float) -> void:
+	if _reload_bar == null:
+		return
+	_reload_bar.visible = true
+	_reload_bar.value = 0.0
+	_ammo_hint_label.text = L10n.t("reloading")
+
+
+func _on_reload_finished() -> void:
+	if _reload_bar == null:
+		return
+	_reload_bar.visible = false
+	_ammo_hint_label.text = ""
+
 
 func _post_event(text: String) -> void:
 	if text == "":
@@ -291,6 +376,17 @@ func _process(delta: float) -> void:
 	_hit_time -= delta
 	_hitmarker.visible = _hit_time > 0.0
 	_hitmarker.queue_redraw()
+	_crosshair.queue_redraw()
+	if _reload_bar != null and _reload_bar.visible and mm.player_agent != null:
+		_reload_bar.value = mm.player_agent.reload_progress()
+	if _ammo_hint_label != null and mm.player_agent != null:
+		var pa := mm.player_agent
+		if pa.is_reloading():
+			_ammo_hint_label.text = L10n.t("reloading")
+		elif pa.mag_count() == 0:
+			_ammo_hint_label.text = L10n.t("no_ammo") if pa.reserve_count() <= 0 else L10n.t("reload_hint")
+		elif not _reload_bar.visible:
+			_ammo_hint_label.text = ""
 	_top_info.text = mm.mode.top_text() if mm.mode != null else ""
 	_team_status.text = "%s: %d  %s: %d" % [
 		Teams.name(0), _alive(0), Teams.name(1), _alive(1)]

@@ -33,6 +33,16 @@ var _airborne := false
 var _land_timer := 0.0
 var _dead := false
 var _visual: Node3D
+var _aim_pitch := 0.0
+var _aim_pitch_cur := 0.0
+var _weapon_pivot: Node3D
+var _weapon_id := ""
+
+## Whole-arm hold angles per weapon (radians). The rig is flat (every DEF
+## bone hangs off the root), so rotating the arm chain by the same angle
+## swings the arm rigidly while vertex blending keeps the joints closed.
+const ARM_HOLD_SWAY := 0.06
+const ARM_PITCH_GAIN := 0.8
 
 ## Bone name suffixes used by imported duplicate rigs ("_2" for the
 ## second character in the source scene).
@@ -148,16 +158,48 @@ func _process(delta: float) -> void:
 	else:
 		_pose_idle()
 
+	_apply_arm_hold()
+
 	var k := 1.0 - exp(-14.0 * delta)
+	_aim_pitch_cur = lerpf(_aim_pitch_cur, _aim_pitch, k)
 	_pelvis_dy_cur = lerpf(_pelvis_dy_cur, _pelvis_dy, k)
 	for bone_name in _cur:
 		_cur[bone_name] = lerpf(_cur[bone_name], _tgt[bone_name], k)
+	if _debug_arm_angle < 900.0:
+		for bone_name in ["DEF-arm.R", "DEF-lowerarm.R", "DEF-hand.R", "DEF-arm.L", "DEF-lowerarm.L", "DEF-hand.L"]:
+			if _cur.has(bone_name):
+				_cur[bone_name] = _debug_arm_angle
 	_apply_pose()
+	_update_weapon_pivot(delta)
 
 
 func _zero_targets() -> void:
 	for bone_name in _tgt:
 		_tgt[bone_name] = 0.0
+
+
+## Weapon-ready arm pose. Overrides the locomotion arm swing so both hands
+## always carry the gun; a light phase sway keeps it alive while moving.
+func _apply_arm_hold() -> void:
+	var def := {"hold": 0.95, "hold_left": 0.8}
+	if _weapon_id != "":
+		for w in WeaponDefs.WEAPONS:
+			if w.get("id") == _weapon_id:
+				def = w
+				break
+	var pitch := _aim_pitch_cur * ARM_PITCH_GAIN
+	var sway := sin(_phase) * ARM_HOLD_SWAY * minf(_speed * 0.25, 1.0)
+	var bob := absf(cos(_phase)) * 0.03 * minf(_speed * 0.3, 1.0)
+	var hold: float = float(def.get("hold", 0.95)) + pitch - bob * 0.5
+	var hold_left: float = float(def.get("hold_left", 0.8)) + pitch - bob * 0.5
+	_set_target("DEF-arm.R", hold + sway * 0.4)
+	_set_target("DEF-lowerarm.R", hold * 0.9)
+	_set_target("DEF-hand.R", hold)
+	_set_target("DEF-arm.L", hold_left - sway * 0.4)
+	_set_target("DEF-lowerarm.L", hold_left * 1.05)
+	_set_target("DEF-hand.L", hold_left)
+	_set_target("DEF-spine", pitch * 0.25)
+	_set_target("DEF-Chest", pitch * 0.2)
 
 
 func _set_target(bone_name: String, angle: float) -> void:
@@ -276,6 +318,13 @@ func set_locomotion(speed: float) -> void:
 	_speed = maxf(speed, 0.0)
 
 
+## Test hook: force a rigid arm-raise angle on both arm chains.
+var _debug_arm_angle := 999.0
+
+func debug_set_arm_raise(angle: float) -> void:
+	_debug_arm_angle = angle
+
+
 func set_crouched(crouched: bool) -> void:
 	_crouched = crouched
 
@@ -314,48 +363,38 @@ func eye_level() -> float:
 	return 1.5 if not _crouched else 1.02
 
 
-## Attaches a weapon prop to the right hand so it follows the arm animation.
-func attach_weapon(weapon_path: String, weapon_scale: float) -> void:
+## Attaches a weapon from the catalogue at the grip anchor in front of the
+## chest. The pivot follows aim pitch and the crouch offset, so the gun
+## stays at the hands in every state. Returns false when unavailable.
+func attach_weapon_id(weapon_id: String) -> bool:
+	_weapon_id = weapon_id
 	if not _has_rig():
-		return
-	if not ResourceLoader.exists(weapon_path):
-		return
-	var weapon_scene: PackedScene = load(weapon_path)
-	if weapon_scene == null:
-		return
-	var hand: int = _find_bone_any("DEF-hand.R")
-	if hand < 0:
-		return
-	var att := BoneAttachment3D.new()
-	att.bone_name = _skeleton.get_bone_name(hand)
-	_skeleton.add_child(att)
-	var hand_gp := _skeleton.get_bone_global_pose(hand)
-	var grip := Transform3D(Basis.IDENTITY, hand_gp.origin + Vector3(-0.03, -0.07, 0.14))
-	att.transform = hand_gp.affine_inverse() * grip
-	var holder := Node3D.new()
-	holder.scale = Vector3.ONE * weapon_scale
-	att.add_child(holder)
-	var inst: Node3D = weapon_scene.instantiate()
-	holder.add_child(inst)
-	var aabb := _combined_aabb(inst)
-	if aabb.size.length() > 0.01:
-		inst.position = -aabb.get_center()
+		return false
+	var def := {}
+	for w in WeaponDefs.WEAPONS:
+		if w.get("id") == weapon_id:
+			def = w
+			break
+	if def.is_empty():
+		return false
+	if _weapon_pivot != null:
+		_weapon_pivot.free()
+		_weapon_pivot = null
+	_weapon_pivot = Node3D.new()
+	add_child(_weapon_pivot)
+	_weapon_pivot.position = WeaponDefs.GRIP_POS
+	var model := WeaponDefs.build_model(def)
+	_weapon_pivot.add_child(model)
+	return true
 
 
-func _combined_aabb(root: Node3D) -> AABB:
-	var result := AABB()
-	var first := true
-	var stack: Array = [root]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D:
-			var mi := n as MeshInstance3D
-			var ab: AABB = mi.transform * mi.get_aabb()
-			if first:
-				result = ab
-				first = false
-			else:
-				result = result.merge(ab)
-		for c in n.get_children():
-			stack.push_back(c)
-	return result
+func set_aim_pitch(pitch: float) -> void:
+	_aim_pitch = clampf(pitch, deg_to_rad(-75), deg_to_rad(75))
+
+
+func _update_weapon_pivot(_delta: float) -> void:
+	if _weapon_pivot == null:
+		return
+	_weapon_pivot.rotation.x = _aim_pitch_cur
+	_weapon_pivot.position = WeaponDefs.GRIP_POS \
+		+ Vector3(0, minf(_pelvis_dy_cur, 0.0) * 0.9, 0)

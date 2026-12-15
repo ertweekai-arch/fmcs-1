@@ -17,8 +17,9 @@ var video := {
 	"vsync": true,
 	"texture_quality": "high",
 	"shadow_quality": "medium",
-	"effect_quality": "high",
+	"effect_quality": "medium",
 	"draw_distance": 250.0,
+	"render_scale": 100,
 }
 var audio := {"master": 0.9, "music": 0.7, "sfx": 0.9, "ambient": 0.7, "ui": 0.8}
 var controls := {"mouse_sensitivity": 1.6, "mouse_inverted": false}
@@ -72,8 +73,8 @@ func _register_actions() -> void:
 	_ensure_mouse_action("aim", MOUSE_BUTTON_RIGHT)
 	_ensure_wheel_action("weapon_next", MOUSE_BUTTON_WHEEL_UP)
 	_ensure_wheel_action("weapon_prev", MOUSE_BUTTON_WHEEL_DOWN)
-	for slot in 6:
-		_ensure_action("weapon_%d" % (slot + 1), [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6][slot])
+	for slot in 9:
+		_ensure_action("weapon_%d" % (slot + 1), [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9][slot])
 
 
 func _ensure_action(action: String, default_key: Key) -> void:
@@ -159,6 +160,8 @@ func apply_key(key: String, value: Variant) -> void:
 			_apply_fullscreen()
 		"vsync":
 			_apply_vsync()
+		"render_scale":
+			_apply_render_scale()
 		"master", "music", "sfx", "ambient", "ui":
 			if GameAudio != null:
 				GameAudio.apply_volumes()
@@ -172,9 +175,17 @@ func apply_all() -> void:
 	_apply_resolution()
 	_apply_fullscreen()
 	_apply_vsync()
+	_apply_render_scale()
 	L10n.set_language(str(gameplay["language"]))
 	if GameAudio != null:
 		GameAudio.apply_volumes()
+
+
+## 3D resolution scale: 50..100% of the window resolution. The cheapest
+## big FPS lever on weak GPUs; UI stays full resolution.
+func _apply_render_scale() -> void:
+	var pct := clampi(int(video.get("render_scale", 100)), 50, 100)
+	get_viewport().scaling_3d_scale = float(pct) / 100.0
 
 
 func _apply_resolution() -> void:

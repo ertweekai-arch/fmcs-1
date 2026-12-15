@@ -23,11 +23,13 @@ func build() -> void:
 	perimeter(Vector2(HALF * 2, HALF * 2), 8.0, "brick")
 
 	# ---- Underpass: ramps, tunnel, road slab above
+	# The ground cut spans x in [-5, 5], z in [4, 28]; a solid basin floor
+	# covers the whole cut so no side gap drops agents out of the world.
 	var tunnel_floor := -2.6
-	ground(Vector3(0, tunnel_floor - 0.5, 16), Vector3(9, 1, 14), "concrete", 6.0, "concrete")
+	ground(Vector3(0, tunnel_floor - 0.5, 16), Vector3(11, 1, 24), "concrete", 6.0, "concrete")
 	var ang := atan(2.6 / 5.0)
-	ramp(Vector3(0, -1.3, 6.5), Vector3(8, 0.5, 5.7), ang, "concrete")
-	ramp(Vector3(0, -1.3, 25.5), Vector3(8, 0.5, 5.7), -ang, "concrete")
+	ramp(Vector3(0, -1.3, 6.5), Vector3(10.4, 0.5, 5.7), ang, "concrete")
+	ramp(Vector3(0, -1.3, 25.5), Vector3(10.4, 0.5, 5.7), -ang, "concrete")
 	box(Vector3(-4.6, (tunnel_floor + 2.0) * 0.5, 16), Vector3(0.6, 2.0 - tunnel_floor, 14), "brick", 3.0)
 	box(Vector3(4.6, (tunnel_floor + 2.0) * 0.5, 16), Vector3(0.6, 2.0 - tunnel_floor, 14), "brick", 3.0)
 	box(Vector3(0, 2.2, 16), Vector3(11, 0.5, 14), "asphalt", 8.0, true, 0.0, 0.0, "concrete")

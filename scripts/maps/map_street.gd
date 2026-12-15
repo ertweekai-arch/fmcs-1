@@ -67,6 +67,18 @@ func _add_colliders(root: Node) -> void:
 
 ## Invisible walls keep agents inside the playable street area.
 func _add_bounds() -> void:
+	# Catch floor below the imported model: source GLB has open stairwells
+	# and pits, so a missed collider must land here instead of falling out.
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = 1
+	floor_body.collision_mask = 0
+	floor_body.position = Vector3(BOUNDS.get_center().x, -8.0, BOUNDS.get_center().y)
+	var floor_cs := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(BOUNDS.size.x + 20.0, 0.5, BOUNDS.size.y + 20.0)
+	floor_cs.shape = floor_shape
+	floor_body.add_child(floor_cs)
+	world.add_child(floor_body)
 	var walls := [
 		[Vector3(BOUNDS.position.x - 0.3, 7.0, BOUNDS.get_center().y), Vector3(0.6, 14.0, BOUNDS.size.y + 1.0)],
 		[Vector3(BOUNDS.end.x + 0.3, 7.0, BOUNDS.get_center().y), Vector3(0.6, 14.0, BOUNDS.size.y + 1.0)],

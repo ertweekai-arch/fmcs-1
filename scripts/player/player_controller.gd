@@ -25,6 +25,7 @@ const VIEW_ADS := Vector3(0.0, -0.17, -0.3)
 var camera: Camera3D
 var camera_pivot: Node3D
 var viewmodel: Node3D
+var _arms: ViewArms
 
 var health := 100
 var _pitch := 0.0
@@ -42,6 +43,7 @@ var _gun_holder: Node3D
 var _sway := Vector2.ZERO
 var _net_send_accum := 0.0
 var _reload_pending := false
+var _burst_left := 0
 
 
 func _ready() -> void:
@@ -93,6 +95,9 @@ func _build_viewmodel() -> void:
 	viewmodel = Node3D.new()
 	viewmodel.position = VIEW_HIP
 	camera.add_child(viewmodel)
+	if _arms == null:
+		_arms = ViewArms.new()
+		viewmodel.add_child(_arms)
 	if _gun_holder != null:
 		_gun_holder.free()
 	_gun_holder = WeaponDefs.build_model(weapon)
@@ -100,6 +105,8 @@ func _build_viewmodel() -> void:
 	var scaled: Vector3 = _gun_holder.get_meta("scaled_size", Vector3(0.06, 0.1, 0.5))
 	_gun_holder.position = Vector3(0, 0, float(weapon.get("vm_zback", 0.2)) - scaled.z * 0.5)
 	_gun_holder.rotation = (weapon.get("vm_rot", Vector3.ZERO) as Vector3) * PI / 180.0
+	if _arms != null:
+		_arms.pose_for_weapon(_gun_holder, weapon)
 
 
 func get_weapon_id() -> String:
@@ -116,6 +123,7 @@ func cycle_weapon(dir: int) -> void:
 
 func set_weapon(index: int) -> void:
 	super.set_weapon(index)
+	_burst_left = 0
 	if _build_viewmodel_ready():
 		_build_viewmodel()
 	weapon_changed.emit(str(weapon.get("name", "")), get_fire_mode())
@@ -154,20 +162,21 @@ func _on_net_ammo(mag: int, reserve: int) -> void:
 	ammo_changed.emit(mag, reserve)
 
 
-func _net_try_fire() -> void:
+func _net_try_fire() -> bool:
 	if not alive or frozen or is_reloading() or _reload_pending:
-		return
+		return false
 	if _has_ammo() and mag_count() <= 0:
 		GameAudio.play_sfx("dry")
 		_reload_pending = true
 		Net.srv_reload.rpc()
-		return
+		return false
 	if not can_fire():
-		return
+		return false
 	var from := camera.global_position
 	var dir := -camera.global_transform.basis.z
-	_update_flash(from + dir * 0.6, dir)
-	_spawn_tracer(from + dir * 0.6, from + dir * float(weapon.get("range", 30.0)))
+	var muzzle := _muzzle_world()
+	_update_flash(muzzle, dir)
+	_spawn_tracer(muzzle, from + dir * float(weapon.get("range", 30.0)))
 	consume_round()
 	_tag_cd = maxf(float(weapon.get("cooldown", 0.5)), 0.05)
 	_recoil = clampf(_recoil + float(weapon.get("recoil", 1.0)) * 0.5, 0.0, 2.0)
@@ -175,6 +184,7 @@ func _net_try_fire() -> void:
 	_recoil_yaw += deg_to_rad(float(weapon.get("recoil_h", 0.2))) * randf_range(-1.0, 1.0)
 	_bloom = minf(_bloom + float(weapon.get("bloom", 0.004)), 0.05)
 	Net.srv_fire.rpc(weapon_index, from, dir)
+	return true
 
 
 func _build_viewmodel_ready() -> bool:
@@ -203,6 +213,7 @@ func _physics_process(delta: float) -> void:
 	_net_send(delta)
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	_update_footsteps(delta, hspeed)
+	check_fall_recovery()
 
 
 func _update_move(delta: float) -> void:
@@ -257,10 +268,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_sway = Vector2(clampf(_sway.x - motion.relative.x * 0.00004, -0.02, 0.02),
 			clampf(_sway.y - motion.relative.y * 0.00004, -0.02, 0.02))
 	elif event.is_action_pressed("fire") and alive and not frozen:
-		if not bool(weapon.get("auto", false)):
-			_try_fire()
-		elif can_fire():
-			_try_fire()
+		var fired := _try_fire()
+		if fired and int(weapon.get("burst", 0)) > 1:
+			_burst_left = int(weapon.get("burst", 1)) - 1
 	elif event.is_action_pressed("weapon_next") and alive:
 		cycle_weapon(1)
 	elif event.is_action_pressed("weapon_prev") and alive:
@@ -275,6 +285,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _update_auto_fire() -> void:
+	if _burst_left > 0:
+		if _has_ammo() and mag_count() <= 0:
+			_burst_left = 0
+			return
+		if alive and not frozen and not is_reloading() and can_fire():
+			if _try_fire():
+				_burst_left -= 1
+		return
 	if not bool(weapon.get("auto", false)):
 		return
 	if Input.is_action_pressed("fire") and can_fire():
@@ -311,29 +329,35 @@ func current_spread() -> float:
 	return spread
 
 
-func _try_fire() -> void:
+func _muzzle_world() -> Vector3:
+	if _gun_holder != null and _gun_holder.has_meta("muzzle_local"):
+		return _gun_holder.to_global(_gun_holder.get_meta("muzzle_local") as Vector3)
+	return camera.global_position + -camera.global_transform.basis.z * 0.6
+
+
+func _try_fire() -> bool:
 	if Net.active() and not Net.is_host():
-		_net_try_fire()
-		return
+		return _net_try_fire()
 	if not alive or frozen or is_reloading():
-		return
+		return false
 	if _has_ammo() and mag_count() <= 0:
 		GameAudio.play_sfx("dry")
 		start_reload()
-		return
+		return false
 	if not can_fire():
-		return
+		return false
 	var from := camera.global_position
 	var dir := -camera.global_transform.basis.z
-	var spread := current_spread()
-	_update_flash(from + dir * 0.6, dir)
-	var hit_enemy := fire_tag(from, dir, spread)
+	var muzzle := _muzzle_world()
+	_update_flash(muzzle, dir)
+	var hit_enemy := fire_tag(from, dir, current_spread(), muzzle)
 	if hit_enemy:
 		hitmarker.emit()
 	_recoil = clampf(_recoil + float(weapon.get("recoil", 1.0)) * 0.5, 0.0, 2.0)
 	_recoil_pitch += deg_to_rad(float(weapon.get("recoil_v", 0.5))) * randf_range(0.85, 1.15)
 	_recoil_yaw += deg_to_rad(float(weapon.get("recoil_h", 0.2))) * randf_range(-1.0, 1.0)
 	_bloom = minf(_bloom + float(weapon.get("bloom", 0.004)), 0.05)
+	return true
 
 
 func _update_viewmodel(delta: float) -> void:
@@ -358,7 +382,7 @@ func _update_viewmodel(delta: float) -> void:
 
 	var hip := VIEW_HIP
 	var ads := VIEW_ADS
-	if weapon.get("id") == "pistol" or weapon.get("id") == "knife":
+	if str(weapon.get("pose", "rifle")) == "pistol":
 		ads.y = -0.14
 		ads.z = -0.26
 	var base := hip.lerp(ads, _ads_k)
@@ -368,6 +392,8 @@ func _update_viewmodel(delta: float) -> void:
 	viewmodel.rotation.x = _recoil * 0.1 + _sway.y + reload_dip * 0.55
 	viewmodel.rotation.y = _sway.x
 	viewmodel.rotation.z = _sway.x * 0.6
+	if _arms != null and _gun_holder != null:
+		_arms.pose_for_weapon(_gun_holder, weapon)
 	if model:
 		model.set_aim_pitch(_pitch)
 

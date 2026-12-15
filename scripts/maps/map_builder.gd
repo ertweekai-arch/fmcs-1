@@ -10,6 +10,11 @@ var nav_region: NavigationRegion3D
 var sun: DirectionalLight3D
 var _env: Environment
 
+## Static box visuals are batched per (material, uv) into one ArrayMesh to
+## cut draw calls: hundreds of MapBuilder boxes collapse into a handful of
+## merged meshes. Colliders stay per-box (cheap BoxShape3D).
+var _batches := {}
+
 var layout := {
 	"team_spawns": {0: [], 1: []},
 	"capture_points": [],
@@ -31,6 +36,7 @@ func _ready() -> void:
 	add_child(nav_region)
 	setup_environment()
 	build()
+	_flush_batches()
 	bake_nav_blocking()
 
 
@@ -85,20 +91,76 @@ func add_patrol(pos: Vector3) -> void:
 
 # ------------------------------------------------------------------ geometry
 
-func box(center: Vector3, size: Vector3, mat_name: String, uv := 2.0, collide := true, rot_y := 0.0, rot_x := 0.0, surface := "") -> MeshInstance3D:
+func box(center: Vector3, size: Vector3, mat_name: String, uv := 2.0, collide := true, rot_y := 0.0, rot_x := 0.0, surface := "", batch := true) -> MeshInstance3D:
 	var holder := Node3D.new()
 	holder.position = center
 	holder.rotation = Vector3(rot_x, rot_y, 0)
 	world.add_child(holder)
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mi.mesh = mesh
-	mi.material_override = MaterialsLib.get_mat(mat_name, uv)
-	holder.add_child(mi)
 	if collide:
 		holder.add_child(_collider_box(size, mat_name if surface == "" else surface))
-	return mi
+	if not batch:
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = size
+		mi.mesh = mesh
+		mi.material_override = MaterialsLib.get_mat(mat_name, uv)
+		holder.add_child(mi)
+		return mi
+	var key := "%s|%.3f" % [mat_name, uv]
+	if not _batches.has(key):
+		_batches[key] = {"mat_name": mat_name, "uv": uv, "items": []}
+	(_batches[key]["items"] as Array).append({"center": center, "size": size, "rot": Vector3(rot_x, rot_y, 0)})
+	var dummy := MeshInstance3D.new()
+	holder.add_child(dummy)
+	return dummy
+
+
+## Merges every batched box into one ArrayMesh per (material, uv) group.
+func _flush_batches() -> void:
+	for key: String in _batches:
+		var b: Dictionary = _batches[key]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for item: Dictionary in b["items"]:
+			_add_box_faces(st, item["center"], item["size"], item["rot"], float(b["uv"]))
+		st.generate_tangents()
+		var mesh := st.commit()
+		if mesh == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.name = "Batch_%s" % b["mat_name"]
+		mi.mesh = mesh
+		mi.material_override = MaterialsLib.get_mat(str(b["mat_name"]), 1.0)
+		world.add_child(mi)
+	_batches.clear()
+
+
+## Appends the 6 textured faces of one (possibly rotated) box. UV tiling is
+## baked into vertices so the shared material keeps uv1_scale = 1.
+func _add_box_faces(st: SurfaceTool, center: Vector3, size: Vector3, rot: Vector3, uv: float) -> void:
+	var basis := Basis.from_euler(rot)
+	var hx := size.x * 0.5
+	var hy := size.y * 0.5
+	var hz := size.z * 0.5
+	var faces := [
+		[Vector3(1, 0, 0), Vector3(hx, -hy, hz), Vector3(0, 0, -2 * hz), Vector3(0, 2 * hy, 0)],
+		[Vector3(-1, 0, 0), Vector3(-hx, -hy, -hz), Vector3(0, 0, 2 * hz), Vector3(0, 2 * hy, 0)],
+		[Vector3(0, 1, 0), Vector3(-hx, hy, hz), Vector3(2 * hx, 0, 0), Vector3(0, 0, -2 * hz)],
+		[Vector3(0, -1, 0), Vector3(-hx, -hy, -hz), Vector3(2 * hx, 0, 0), Vector3(0, 0, 2 * hz)],
+		[Vector3(0, 0, 1), Vector3(-hx, -hy, hz), Vector3(2 * hx, 0, 0), Vector3(0, 2 * hy, 0)],
+		[Vector3(0, 0, -1), Vector3(hx, -hy, -hz), Vector3(-2 * hx, 0, 0), Vector3(0, 2 * hy, 0)],
+	]
+	var corner_uvs := [Vector2(0, 0), Vector2(uv, 0), Vector2(uv, uv), Vector2(0, uv)]
+	for f: Array in faces:
+		var n: Vector3 = basis * (f[0] as Vector3)
+		var o: Vector3 = basis * (f[1] as Vector3) + center
+		var e1: Vector3 = basis * (f[2] as Vector3)
+		var e2: Vector3 = basis * (f[3] as Vector3)
+		var corners := [o, o + e1, o + e1 + e2, o + e2]
+		for idx: int in [0, 1, 2, 0, 2, 3]:
+			st.set_normal(n)
+			st.set_uv(corner_uvs[idx])
+			st.add_vertex(corners[idx])
 
 
 func ground(center: Vector3, size: Vector3, mat_name: String, uv := 8.0, surface := "") -> MeshInstance3D:
@@ -252,7 +314,7 @@ func barrel(center: Vector3) -> void:
 
 
 func container(center: Vector3, rot_y := 0.0, tint := Color.WHITE) -> void:
-	var holder := box(center + Vector3(0, 1.3, 0), Vector3(6.0, 2.6, 2.4), "hazard_metal", 2.0, true, rot_y)
+	var holder := box(center + Vector3(0, 1.3, 0), Vector3(6.0, 2.6, 2.4), "hazard_metal", 2.0, true, rot_y, 0.0, "", false)
 	if tint != Color.WHITE:
 		(holder.material_override as StandardMaterial3D).albedo_color = tint
 

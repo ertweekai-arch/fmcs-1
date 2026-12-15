@@ -12,6 +12,9 @@ signal shot_fired(from: Vector3, to: Vector3)
 const TAG_RANGE := 45.0
 const TAG_COOLDOWN := 0.5
 const GROUP_DATA_OBJECT := "data_object"
+## Below this height an agent is considered out of the world (map hole)
+## and is returned to a team spawn instead of falling forever.
+const FALL_LIMIT_Y := -10.0
 
 var team_id := 0
 var agent_name := "Agent"
@@ -83,6 +86,23 @@ func eliminate(attacker) -> void:
 		model.play_death()
 	GameAudio.play_sfx("land", self)
 	died.emit(self, attacker)
+
+
+## Out-of-world guard: called from subclass physics ticks. On a client the
+## host is asked for a validated teleport (srv_recover); otherwise the
+## match manager (or a local fallback) returns the agent to a spawn.
+func check_fall_recovery() -> void:
+	if not alive or frozen or global_position.y >= FALL_LIMIT_Y:
+		return
+	velocity = Vector3.ZERO
+	if Net.active() and not Net.is_host():
+		Net.srv_recover.rpc()
+		return
+	var mm := get_tree().get_first_node_in_group("match_manager")
+	if mm != null and mm.has_method("recover_agent"):
+		mm.recover_agent(self)
+	else:
+		global_position.y = 1.5
 
 
 func revive_at(pos: Vector3, yaw: float) -> void:
@@ -206,8 +226,10 @@ func _update_reload(delta: float) -> void:
 
 
 ## Raycast shot with the current weapon. `spread` bends the ray (hip fire,
-## bot aim error). Returns true when an enemy was eliminated.
-func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
+## bot aim error). `tracer_from` overrides the tracer origin (the muzzle
+## socket) while the hit ray still leaves the camera. Returns true when an
+## enemy was eliminated.
+func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0, tracer_from := Vector3.INF) -> bool:
 	if not can_fire():
 		return false
 	_tag_cd = maxf(float(weapon.get("cooldown", TAG_COOLDOWN)), 0.05)
@@ -231,7 +253,10 @@ func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
 	shot_fired.emit(from_pos + aim_dir * 0.6, end_pos)
 	if hit:
 		end_pos = hit["position"]
-	_spawn_tracer(from_pos + aim_dir * 0.6 + Vector3(0, -0.06, 0), end_pos)
+	var t_from := from_pos + aim_dir * 0.6 + Vector3(0, -0.06, 0)
+	if tracer_from != Vector3.INF:
+		t_from = tracer_from
+	_spawn_tracer(t_from, end_pos)
 	if hit and hit["collider"] is AgentBase:
 		var target := hit["collider"] as AgentBase
 		if target.team_id != team_id and target.alive:

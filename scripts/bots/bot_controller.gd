@@ -87,6 +87,7 @@ func _physics_process(delta: float) -> void:
 	if _target != null and _target.alive:
 		_engage(delta)
 	else:
+		_update_reload(delta)
 		_target = null
 		_aim_pitch = lerpf(_aim_pitch, 0.0, 6.0 * delta)
 		_travel(delta)
@@ -268,14 +269,18 @@ func _engage(delta: float) -> void:
 		return
 
 	_aim_timer += delta
-	if dist > 16.0:
+	if dist > 16.0 or is_reloading():
 		_move_along_path(float(profile()["speed"]), delta)
 	else:
 		velocity.x = move_toward(velocity.x, 0, 8.0 * delta)
 		velocity.z = move_toward(velocity.z, 0, 8.0 * delta)
 	_separate_from_allies()
 	_apply_gravity_and_slide(delta)
+	_update_reload(delta)
 
+	if _has_ammo() and mag_count() <= 0 and not is_reloading():
+		start_reload()
+		return
 	if _aim_timer >= float(profile()["aim_time"]) and can_fire():
 		var spread := float(profile()["spread"]) + float(weapon.get("spread", 0.02)) * 0.5
 		var dir := (target_pos - eye).normalized()

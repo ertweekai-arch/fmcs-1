@@ -4,6 +4,9 @@ extends CharacterBody3D
 ## personal stats, footsteps, fire logic with tracers and muzzle flash.
 
 signal died(agent: AgentBase, attacker)
+signal ammo_changed(mag: int, reserve: int)
+signal reload_started(duration: float)
+signal reload_finished
 
 const TAG_RANGE := 45.0
 const TAG_COOLDOWN := 0.5
@@ -21,6 +24,9 @@ var weapon: Dictionary = WeaponDefs.get_def(0)
 
 var _tag_cd := 0.0
 var _foot_accum := 0.0
+var _ammo := {}
+var _reloading := false
+var _reload_left := 0.0
 
 
 func _ready() -> void:
@@ -85,20 +91,107 @@ func revive_at(pos: Vector3, yaw: float) -> void:
 	alive = true
 	frozen = false
 	_tag_cd = 0.6
+	_ammo.clear()
+	_cancel_reload()
 	if model != null:
 		model.revive()
 
 
 func can_fire() -> bool:
-	return alive and not frozen and _tag_cd <= 0.0
+	return alive and not frozen and _tag_cd <= 0.0 and not _reloading \
+			and (not _has_ammo() or int(_ammo_state()["mag"]) > 0)
 
 
 ## Switches the carried weapon: updates combat params and the world model.
+## Switching cancels an in-progress reload; each weapon keeps its own
+## magazine and reserve pool.
 func set_weapon(index: int) -> void:
 	weapon_index = wrapi(index, 0, WeaponDefs.count())
 	weapon = WeaponDefs.get_def(weapon_index)
+	_cancel_reload()
 	if model != null:
 		model.attach_weapon_id(str(weapon.get("id", "rifle")))
+	ammo_changed.emit(mag_count(), reserve_count())
+
+
+# --------------------------------------------------------------------- ammo
+
+func _ammo_state() -> Dictionary:
+	var id := str(weapon.get("id", "rifle"))
+	if not _ammo.has(id):
+		_ammo[id] = {
+			"mag": int(weapon.get("mag_size", 0)),
+			"reserve": int(weapon.get("reserve", 0)),
+		}
+	return _ammo[id]
+
+
+func mag_count() -> int:
+	if not _has_ammo():
+		return -1
+	return int(_ammo_state()["mag"])
+
+
+func reserve_count() -> int:
+	if not _has_ammo():
+		return -1
+	return int(_ammo_state()["reserve"])
+
+
+## Weapons with mag_size <= 0 (the knife) never run dry.
+func _has_ammo() -> bool:
+	return int(weapon.get("mag_size", 0)) > 0
+
+
+func is_reloading() -> bool:
+	return _reloading
+
+
+## 0..1 while reloading, -1 when no reload is in progress.
+func reload_progress() -> float:
+	if not _reloading:
+		return -1.0
+	var total := maxf(float(weapon.get("reload_time", 1.0)), 0.05)
+	return 1.0 - _reload_left / total
+
+
+func start_reload() -> bool:
+	if not alive or frozen or _reloading or not _has_ammo():
+		return false
+	var state := _ammo_state()
+	var mag_size := int(weapon.get("mag_size", 0))
+	if int(state["mag"]) >= mag_size or int(state["reserve"]) <= 0:
+		return false
+	_reloading = true
+	_reload_left = maxf(float(weapon.get("reload_time", 1.0)), 0.05)
+	GameAudio.play_sfx("reload_start", self)
+	reload_started.emit(_reload_left)
+	return true
+
+
+func _cancel_reload() -> void:
+	if _reloading:
+		_reloading = false
+		_reload_left = 0.0
+		reload_finished.emit()
+
+
+func _update_reload(delta: float) -> void:
+	if not _reloading:
+		return
+	_reload_left -= delta
+	if _reload_left > 0.0:
+		return
+	var state := _ammo_state()
+	var mag_size := int(weapon.get("mag_size", 0))
+	var take := mini(mag_size - int(state["mag"]), int(state["reserve"]))
+	state["mag"] = int(state["mag"]) + take
+	state["reserve"] = int(state["reserve"]) - take
+	_reloading = false
+	_reload_left = 0.0
+	GameAudio.play_sfx("reload_end", self)
+	ammo_changed.emit(int(state["mag"]), int(state["reserve"]))
+	reload_finished.emit()
 
 
 ## Raycast shot with the current weapon. `spread` bends the ray (hip fire,
@@ -107,6 +200,10 @@ func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
 	if not can_fire():
 		return false
 	_tag_cd = maxf(float(weapon.get("cooldown", TAG_COOLDOWN)), 0.05)
+	if _has_ammo():
+		var state := _ammo_state()
+		state["mag"] = maxi(int(state["mag"]) - 1, 0)
+		ammo_changed.emit(int(state["mag"]), int(state["reserve"]))
 	GameAudio.play_sfx("shot", self)
 	var aim_dir := dir.normalized()
 	if spread > 0.0:

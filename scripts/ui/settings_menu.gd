@@ -103,7 +103,8 @@ func _build_controls_tab() -> ScrollContainer:
 		["move_left", L10n.t("key_move_left")], ["move_right", L10n.t("key_move_right")],
 		["jump", L10n.t("key_jump")], ["sprint", L10n.t("key_sprint")],
 		["crouch", L10n.t("key_crouch")], ["interact", L10n.t("key_interact")],
-		["fire", L10n.t("key_fire")], ["scoreboard", L10n.t("key_scoreboard")],
+		["fire", L10n.t("key_fire")], ["reload", L10n.t("key_reload")],
+		["scoreboard", L10n.t("key_scoreboard")],
 		["pause", L10n.t("key_pause")],
 	]
 	for pair in actions:

@@ -104,6 +104,7 @@ const DICT := {
 	"key_crouch": {"en": "Crouch", "ru": "Приседание"},
 	"key_interact": {"en": "Interact", "ru": "Взаимодействие"},
 	"key_fire": {"en": "Tag / Fire", "ru": "Выстрел"},
+	"key_reload": {"en": "Reload", "ru": "Перезарядка"},
 	"key_scoreboard": {"en": "Scoreboard", "ru": "Таблица результатов"},
 	"key_pause": {"en": "Pause", "ru": "Пауза"},
 	"practice_mode": {"en": "PRACTICE", "ru": "ТРЕНИРОВКА"},
@@ -123,6 +124,10 @@ const DICT := {
 	"win_reason_rounds": {"en": "Rounds won", "ru": "Раунды выиграны"},
 	"win_reason_eliminated": {"en": "Enemy team eliminated", "ru": "Команда противника выбита"},
 	"deliveries_limit": {"en": "Deliveries", "ru": "Доставки"},
+	"ammo": {"en": "AMMO", "ru": "ПАТРОНЫ"},
+	"reloading": {"en": "RELOADING", "ru": "ПЕРЕЗАРЯДКА"},
+	"reload_hint": {"en": "Press R to reload", "ru": "Нажмите R — перезарядка"},
+	"no_ammo": {"en": "NO AMMO", "ru": "НЕТ ПАТРОНОВ"},
 }
 
 static func t(key: String) -> String:

@@ -31,6 +31,9 @@ var _pitch := 0.0
 var _crouching := false
 var _bob_time := 0.0
 var _recoil := 0.0
+var _recoil_pitch := 0.0
+var _recoil_yaw := 0.0
+var _bloom := 0.0
 var _shape: CollisionShape3D
 var was_on_floor_last := true
 var _aiming := false
@@ -125,6 +128,7 @@ func _physics_process(delta: float) -> void:
 	_aiming = Input.is_action_pressed("aim") and not _crouching
 	_update_crouch(delta)
 	_update_move(delta)
+	_update_reload(delta)
 	_update_auto_fire()
 	_update_interact(delta)
 	_update_viewmodel(delta)
@@ -192,6 +196,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		cycle_weapon(1)
 	elif event.is_action_pressed("weapon_prev") and alive:
 		cycle_weapon(-1)
+	elif event.is_action_pressed("reload") and alive and not frozen:
+		start_reload()
 	else:
 		for slot in WeaponDefs.count():
 			if event.is_action_pressed("weapon_%d" % (slot + 1)):
@@ -224,10 +230,11 @@ func _update_crouch(delta: float) -> void:
 	tween.tween_property(camera_pivot, "position:y", target_cam, 0.12)
 
 
-func _current_spread() -> float:
+func current_spread() -> float:
 	var base := float(weapon.get("spread", 0.02))
 	var ads := float(weapon.get("ads_spread", base))
 	var spread := lerpf(base, ads, _ads_k)
+	spread += _bloom * (1.0 - _ads_k * 0.6)
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	spread *= 1.0 + minf(hspeed * 0.06, 0.8)
 	if not is_on_floor():
@@ -236,20 +243,25 @@ func _current_spread() -> float:
 
 
 func _try_fire() -> void:
+	if not alive or frozen or is_reloading():
+		return
+	if _has_ammo() and mag_count() <= 0:
+		GameAudio.play_sfx("dry")
+		start_reload()
+		return
 	if not can_fire():
 		return
 	var from := camera.global_position
 	var dir := -camera.global_transform.basis.z
-	var spread := _current_spread()
+	var spread := current_spread()
 	_update_flash(from + dir * 0.6, dir)
 	var hit_enemy := fire_tag(from, dir, spread)
 	if hit_enemy:
 		hitmarker.emit()
 	_recoil = clampf(_recoil + float(weapon.get("recoil", 1.0)) * 0.5, 0.0, 2.0)
-	var kick := float(weapon.get("recoil", 1.0)) * 0.008
-	var tween := create_tween()
-	tween.tween_property(camera_pivot, "rotation:x", _pitch + kick, 0.04)
-	tween.tween_property(camera_pivot, "rotation:x", _pitch, 0.12)
+	_recoil_pitch += deg_to_rad(float(weapon.get("recoil_v", 0.5))) * randf_range(0.85, 1.15)
+	_recoil_yaw += deg_to_rad(float(weapon.get("recoil_h", 0.2))) * randf_range(-1.0, 1.0)
+	_bloom = minf(_bloom + float(weapon.get("bloom", 0.004)), 0.05)
 
 
 func _update_viewmodel(delta: float) -> void:
@@ -265,6 +277,11 @@ func _update_viewmodel(delta: float) -> void:
 		absf(cos(_bob_time * 1.7)) * bob_scale * 1.3 - 0.004 * (1.0 - _ads_k),
 		0.0)
 	_recoil = maxf(_recoil - delta * 6.0, 0.0)
+	_bloom = maxf(_bloom - delta * 0.03, 0.0)
+	_recoil_pitch = lerpf(_recoil_pitch, 0.0, 1.0 - exp(-7.0 * delta))
+	_recoil_yaw = lerpf(_recoil_yaw, 0.0, 1.0 - exp(-7.0 * delta))
+	camera_pivot.rotation.x = _pitch + _recoil_pitch
+	camera_pivot.rotation.y = _recoil_yaw
 	_sway = _sway.lerp(Vector2.ZERO, 1.0 - exp(-6.0 * delta))
 
 	var hip := VIEW_HIP
@@ -273,12 +290,21 @@ func _update_viewmodel(delta: float) -> void:
 		ads.y = -0.14
 		ads.z = -0.26
 	var base := hip.lerp(ads, _ads_k)
+	var reload_dip := _reload_offset()
+	base += Vector3(0.03, -0.13, 0.04) * reload_dip
 	viewmodel.position = viewmodel.position.lerp(base + bob + Vector3(0, 0, _recoil * 0.05), 1.0 - exp(-16.0 * delta))
-	viewmodel.rotation.x = _recoil * 0.1 + _sway.y
+	viewmodel.rotation.x = _recoil * 0.1 + _sway.y + reload_dip * 0.55
 	viewmodel.rotation.y = _sway.x
 	viewmodel.rotation.z = _sway.x * 0.6
 	if model:
 		model.set_aim_pitch(_pitch)
+
+
+func _reload_offset() -> float:
+	var p := reload_progress()
+	if p < 0.0:
+		return 0.0
+	return sin(clampf(p, 0.0, 1.0) * PI)
 
 
 func _update_interact(_delta: float) -> void:

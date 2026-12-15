@@ -33,6 +33,7 @@ const DEFAULT_ACTIONS := {
 	"sprint": KEY_SHIFT,
 	"crouch": KEY_CTRL,
 	"interact": KEY_E,
+	"reload": KEY_R,
 	"scoreboard": KEY_TAB,
 	"pause": KEY_ESCAPE,
 }

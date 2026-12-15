@@ -15,7 +15,7 @@ var alive := true
 var frozen := false
 var carrying := false
 var stats := {"tags": 0, "deaths": 0, "captures": 0, "deliveries": 0, "score": 0}
-var model: HumanoidModel
+var model: HumanoidModelGlb
 
 var _tag_cd := 0.0
 var _foot_accum := 0.0

@@ -25,6 +25,8 @@ var _stuck_timer := 0.0
 var _last_pos := Vector3.ZERO
 var _patrol_i := 0
 
+const RIFLE_SCENE := "res://assets/models/weapons/rifle_1.fbx"
+
 
 func _ready() -> void:
 	super._ready()
@@ -36,8 +38,9 @@ func _ready() -> void:
 	shape.shape = capsule
 	shape.position = Vector3(0, 0.9, 0)
 	add_child(shape)
-	model = HumanoidModel.new(team_id)
+	model = HumanoidModelGlb.new(team_id)
 	add_child(model)
+	model.attach_weapon(RIFLE_SCENE, 0.22)
 	_nav = NavigationAgent3D.new()
 	_nav.radius = 0.45
 	_nav.height = 1.9

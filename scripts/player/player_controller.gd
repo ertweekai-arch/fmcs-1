@@ -47,7 +47,7 @@ func _build_body() -> void:
 	_shape.shape = capsule
 	_shape.position = Vector3(0, STAND_HEIGHT * 0.5, 0)
 	add_child(_shape)
-	model = HumanoidModel.new(team_id)
+	model = HumanoidModelGlb.new(team_id)
 	model.visible = false
 	add_child(model)
 
@@ -68,6 +68,52 @@ func _build_viewmodel() -> void:
 	viewmodel = Node3D.new()
 	viewmodel.position = Vector3(0.26, -0.24, -0.42)
 	camera.add_child(viewmodel)
+	if not _build_rifle_viewmodel():
+		_build_fallback_gun()
+
+## Real rifle model from the Polygonal Modern Weapons pack, scaled and
+## centered for a first-person view. Returns false when unavailable.
+func _build_rifle_viewmodel() -> bool:
+	var rifle_path := "res://assets/models/weapons/rifle_1.fbx"
+	if not ResourceLoader.exists(rifle_path):
+		return false
+	var scene: PackedScene = load(rifle_path)
+	if scene == null:
+		return false
+	var holder := Node3D.new()
+	holder.position = Vector3(-0.04, -0.02, -0.45)
+	holder.rotation.y = PI
+	viewmodel.add_child(holder)
+	var gun: Node3D = scene.instantiate()
+	gun.scale = Vector3.ONE * 0.19
+	holder.add_child(gun)
+	var aabb := _gun_aabb(gun)
+	if aabb.size.length() > 0.01:
+		gun.position = -aabb.get_center()
+	return true
+
+
+func _gun_aabb(root: Node3D) -> AABB:
+	var result := AABB()
+	var first := true
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var mi := n as MeshInstance3D
+			var ab: AABB = mi.transform * mi.get_aabb()
+			if first:
+				result = ab
+				first = false
+			else:
+				result = result.merge(ab)
+		for c in n.get_children():
+			stack.push_back(c)
+	return result
+
+
+## Simple procedural gun used only if the rifle model cannot be loaded.
+func _build_fallback_gun() -> void:
 	var dark := MaterialsLib.get_mat("metal", 1.0, Color(0.16, 0.17, 0.19))
 	var accent := MaterialsLib.get_unshaded(Teams.color(team_id), 0.6)
 
@@ -113,7 +159,7 @@ func _build_viewmodel() -> void:
 		arm_mesh.height = 0.4
 		arm.mesh = arm_mesh
 		arm.material_override = MaterialsLib.get_mat("plaster", 1.0, Color(0.75, 0.6, 0.48))
-		arm.position = Vector3(arm_x, -0.1, 0.22)
+		arm.position = Vector3(arm_x * 0.6 - 0.01, -0.08, 0.14)
 		arm.rotation = Vector3(deg_to_rad(70), 0, 0)
 		viewmodel.add_child(arm)
 

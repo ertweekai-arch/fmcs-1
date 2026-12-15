@@ -3,15 +3,16 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://br82dyknh2u3v"
-path="res://.godot/imported/atlass_1_diffuse.png-8041282c026873791613fce3fbff0421.ctex"
+path.s3tc="res://.godot/imported/atlass_1_diffuse.png-8041282c026873791613fce3fbff0421.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/models/weapons/atlass_1_diffuse.png"
-dest_files=["res://.godot/imported/atlass_1_diffuse.png-8041282c026873791613fce3fbff0421.ctex"]
+dest_files=["res://.godot/imported/atlass_1_diffuse.png-8041282c026873791613fce3fbff0421.s3tc.ctex"]
 
 [params]
 

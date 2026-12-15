@@ -30,21 +30,34 @@ func build() -> void:
 
 ## Trimesh colliders for every imported mesh so players, bots and rays
 ## interact with the real architecture. Backface collision stays on because
-## a few source meshes have inverted winding.
+## a few source meshes have inverted winding. Shapes are cached per mesh
+## resource so repeated props share one collision shape, and tiny props
+## stop casting shadows to keep the shadow map cheap.
+const SMALL_PROP_SIZE := 0.6
+const SMALL_PROP_VOLUME := 0.08
+
 func _add_colliders(root: Node) -> void:
+	var shape_cache := {}
 	var stack: Array = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
 			var mi := n as MeshInstance3D
 			if mi.mesh != null:
+				var aabb := mi.mesh.get_aabb()
+				if aabb.size.x < SMALL_PROP_SIZE and aabb.size.y < SMALL_PROP_SIZE \
+						and aabb.size.z < SMALL_PROP_SIZE and aabb.get_volume() < SMALL_PROP_VOLUME:
+					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var shape: ConcavePolygonShape3D = shape_cache.get(mi.mesh)
+				if shape == null:
+					shape = mi.mesh.create_trimesh_shape()
+					shape.backface_collision = true
+					shape_cache[mi.mesh] = shape
 				var body := StaticBody3D.new()
 				body.collision_layer = 1
 				body.collision_mask = 0
 				body.set_meta("surface", "concrete")
 				var cs := CollisionShape3D.new()
-				var shape := mi.mesh.create_trimesh_shape()
-				shape.backface_collision = true
 				cs.shape = shape
 				body.add_child(cs)
 				mi.add_child(body)

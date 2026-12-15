@@ -1,8 +1,8 @@
 extends Node
 
 func _ready() -> void:
-	for name in ["rifle_1", "pistol_1", "shotgun_1", "submachine_gun_1", "machine_gun_2", "knive_1"]:
-		var path := "res://assets/models/weapons/%s.fbx" % name
+	for name in ["rifle", "carbine", "smg", "pump_shotgun", "lmg", "marksman", "revolver", "pistol_ph", "combat_knife"]:
+		var path := "res://assets/models/weapons/cc0/%s.glb" % name
 		var ps: PackedScene = load(path)
 		if ps == null:
 			print("PROBEW ", name, " LOAD FAIL"); continue

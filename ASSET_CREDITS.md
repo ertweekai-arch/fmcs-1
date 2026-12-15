@@ -21,12 +21,37 @@
   выполнены инструментами проекта.
 - Лицензия: **не подтверждена** — см. примечание выше.
 
-### Оружие — "Polygonal Modern Weapons"
-- Файлы: `assets/models/weapons/*.fbx` + `atlass_1_diffuse.png`
-  (rifle_1, pistol_1, submachine_gun_1, shotgun_1, machine_gun_2, knive_1).
-- Источник: пак "Polygonal Modern Weapons Asset Package" (Sketchfab/ITБ).
-- Используются как view-model игрока и модели оружия ботов.
-- Лицензия: **не подтверждена** — см. примечание выше.
+### Оружие — fc-weapons (текстурированные GLB, CC0 модели)
+- Файлы: `assets/models/weapons/cc0/*.glb` (rifle, carbine, smg, pump_shotgun,
+  lmg, marksman, revolver, pistol_ph, combat_knife) и извлечённые текстуры.
+- Источник: [zees-games/fc-weapons](https://github.com/zees-games/fc-weapons),
+  пак оружия для Fatal Contact; модели на базе CC0-ассетов.
+- Используются как view-model игрока (от первого лица, ствол вдоль -Z,
+  маззл-сокеты из `aw_attachment_sockets.gd`) и как модели оружия ботов.
+- Лицензия репозитория: **MIT**; модели — CC0. Тюнинг (время перезарядки,
+  темп огня, отдача) адаптирован из `cfg/addons/fc_weapons/weapon/*.yml`.
+
+### Руки от первого лица — zee-gs-weapons
+- Файл: `assets/models/weapons/cc0/arms-rigged.glb` (скелетная рука:
+  Glove + Sleeve, без анимаций — позируется кодом).
+- Источник: [zees-games/zee-gs-weapons](https://github.com/zees-games/zee-gs-weapons).
+- Порт двухкостного IK-рига с обхватом пальцами:
+  `scripts/player/view_rigged_arm.gd` (по `zee_rigged_arm.gd`, MIT),
+  позирование по grip/fore точкам оружия: `scripts/player/view_arms.gd`.
+- Лицензия репозитория: **MIT**.
+
+### Прочие использованные идеи
+- KernCore91/-SC-Insurgency-Weapons-Project и OctavianTocan/Low-Poly-Shooter-Pack
+  использованы только как справочник механик (структура отдачи, позы держания);
+  их ассеты **не** копировались (лицензии не допускают повторное использование).
+
+## Прежний пак (удалён)
+
+### Оружие — "Polygonal Modern Weapons" (удалено в пользу CC0-набора)
+- Файлы `assets/models/weapons/*.fbx` + `atlass_1_diffuse.png` удалены:
+  FBX импортировались без материалов и UV-совместимого атласа.
+- Лицензия: была не подтверждена — замена на CC0 устраняет и проблему
+  текстур, и лицензионный риск.
 
 ## Процедурные материалы и текстуры
 

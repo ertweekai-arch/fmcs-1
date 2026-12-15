@@ -206,8 +206,10 @@ func _update_reload(delta: float) -> void:
 
 
 ## Raycast shot with the current weapon. `spread` bends the ray (hip fire,
-## bot aim error). Returns true when an enemy was eliminated.
-func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
+## bot aim error). `tracer_from` overrides the tracer origin (the muzzle
+## socket) while the hit ray still leaves the camera. Returns true when an
+## enemy was eliminated.
+func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0, tracer_from := Vector3.INF) -> bool:
 	if not can_fire():
 		return false
 	_tag_cd = maxf(float(weapon.get("cooldown", TAG_COOLDOWN)), 0.05)
@@ -231,7 +233,10 @@ func fire_tag(from_pos: Vector3, dir: Vector3, spread := 0.0) -> bool:
 	shot_fired.emit(from_pos + aim_dir * 0.6, end_pos)
 	if hit:
 		end_pos = hit["position"]
-	_spawn_tracer(from_pos + aim_dir * 0.6 + Vector3(0, -0.06, 0), end_pos)
+	var t_from := from_pos + aim_dir * 0.6 + Vector3(0, -0.06, 0)
+	if tracer_from != Vector3.INF:
+		t_from = tracer_from
+	_spawn_tracer(t_from, end_pos)
 	if hit and hit["collider"] is AgentBase:
 		var target := hit["collider"] as AgentBase
 		if target.team_id != team_id and target.alive:

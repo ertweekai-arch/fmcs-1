@@ -29,9 +29,9 @@ var _aim_pitch := 0.0
 ## Weapons bots may pick per difficulty: light guns for easy bots,
 ## full-auto rifles and machine guns for hard ones.
 const WEAPON_POOL := {
-	"easy": ["pistol", "shotgun", "knife"],
-	"normal": ["smg", "rifle", "shotgun"],
-	"hard": ["rifle", "mg", "smg"],
+	"easy": ["pistol", "shotgun", "knife", "revolver"],
+	"normal": ["smg", "rifle", "carbine", "shotgun"],
+	"hard": ["rifle", "lmg", "marksman", "carbine", "smg"],
 }
 
 

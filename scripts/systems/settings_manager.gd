@@ -72,8 +72,8 @@ func _register_actions() -> void:
 	_ensure_mouse_action("aim", MOUSE_BUTTON_RIGHT)
 	_ensure_wheel_action("weapon_next", MOUSE_BUTTON_WHEEL_UP)
 	_ensure_wheel_action("weapon_prev", MOUSE_BUTTON_WHEEL_DOWN)
-	for slot in 6:
-		_ensure_action("weapon_%d" % (slot + 1), [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6][slot])
+	for slot in 9:
+		_ensure_action("weapon_%d" % (slot + 1), [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9][slot])
 
 
 func _ensure_action(action: String, default_key: Key) -> void:
